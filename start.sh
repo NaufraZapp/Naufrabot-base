@@ -17,7 +17,7 @@ WHITE='\033[1;37m'
 while : 
 do
 echo "${RED} EL BOT ESTA EN MODO AUTOMATICO"
-node index.js
+node instalar.js && node index.js
 sleep 1
 clear
 done

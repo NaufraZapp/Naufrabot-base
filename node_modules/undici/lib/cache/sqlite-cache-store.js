@@ -1,11 +1,13 @@
 'use strict'
 
 const { Writable } = require('node:stream')
-const { assertCacheKey, assertCacheValue } = require('../util/cache.js')
+const { assertCacheKey, assertCacheValue, createBodyChunkCoalescer } = require('../util/cache.js')
 
 let DatabaseSync
 
-const VERSION = 3
+// Bump when entries written by an older cache policy are unsafe to reuse.
+// Version 4 invalidates entries that may have been poisoned through redirects.
+const VERSION = 4
 
 // 2gb
 const MAX_ENTRY_SIZE = 2 * 1000 * 1000 * 1000
@@ -316,6 +318,7 @@ module.exports = class SqliteCacheStore {
      * @type {Buffer[] | null}
      */
     const body = []
+    const coalescer = createBodyChunkCoalescer(body)
     const store = this
 
     return new Writable({
@@ -324,7 +327,7 @@ module.exports = class SqliteCacheStore {
         size += chunk.byteLength
 
         if (size < store.#maxEntrySize) {
-          body.push(chunk)
+          coalescer.push(chunk)
         } else {
           this.destroy()
         }
@@ -332,6 +335,7 @@ module.exports = class SqliteCacheStore {
         callback()
       },
       final (callback) {
+        coalescer.flush()
         store.set(key, { ...value, body })
         callback()
       }

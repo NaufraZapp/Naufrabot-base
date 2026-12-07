@@ -1,17 +1,18 @@
 {
-  "name": "naufraBase",
-  "version": "6.0.0",
-  "description": "Base creada desde cero y 100% midificable.",
+  "name": "naufrabot-base",
+  "version": "8.0.0",
+  "description": "NaufraBot Base V8 · Baileys 7.0.2 · 100% modificable",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js",
+    "start": "node instalar.js && node index.js",
     "panel": "node panel/panel.js"
   },
   "dependencies": {
     "@adiwajshing/keyed-db": "^0.2.4",
-    "@whiskeysockets/baileys": "7.0.0-rc14",
+    "@hapi/boom": "^9.1.4",
     "awesome-phonenumber": "^5.9.0",
     "axios": "^1.4.0",
+    "baileys": "7.0.2",
     "cfonts": "^3.2.0",
     "chalk": "^4.1.2",
     "cheerio": "^1.0.0",
@@ -29,6 +30,7 @@
     "node-fetch": "^2.6.11",
     "node-webpmux": "^3.1.1",
     "performance-now": "^2.1.0",
+    "pino": "^9.6.0",
     "qrcode": "^1.5.3",
     "qrcode-reader": "^1.0.4",
     "qrcode-terminal": "^0.12.0",
@@ -36,5 +38,8 @@
     "request": "^2.88.2"
   },
   "author": "Naufra",
-  "license": "ISC"
+  "license": "ISC",
+  "engines": {
+    "node": ">=20.0.0"
+  }
 }

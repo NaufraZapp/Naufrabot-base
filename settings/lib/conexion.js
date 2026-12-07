@@ -1,6 +1,6 @@
 // 📡 MODO DE CONEXIÓN (/modoconexion)
 // WhatsApp NO entrega el contenido de las vistas únicas a los dispositivos "WhatsApp Web".
-// Baileys 7.0.0-rc14 puede presentarse como un teléfono ANDROID vinculado, y a esos sí
+// Baileys 7 puede presentarse como un teléfono ANDROID vinculado, y a esos sí
 // les llega la vista única completa (ya no hace falta nada raro para revelarla).
 //
 //   web       → como siempre (WhatsApp Web)
@@ -17,7 +17,7 @@ const path = require('path')
 
 const RAIZ = path.resolve(__dirname, '..', '..')
 const SETTINGS = path.join(RAIZ, 'settings', 'settings.json')
-const BAILEYS = path.join(RAIZ, 'node_modules', '@whiskeysockets', 'baileys')
+const BAILEYS = path.join(RAIZ, 'node_modules', 'baileys')
 const VALIDATE = path.join(BAILEYS, 'lib', 'Utils', 'validate-connection.js')
 const MARCA = '/*naufra-business*/'
 

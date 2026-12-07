@@ -1,5 +1,5 @@
 /*!
-  Copyright 2013 Lovell Fuller and others.
+  SPDX-FileCopyrightText: 2013 Lovell Fuller and others
   SPDX-License-Identifier: Apache-2.0
 */
 
@@ -107,7 +107,7 @@ function pipelineColorspace (colorspace) {
  * By default output image will be web-friendly sRGB, with additional channels interpreted as alpha channels.
  *
  * @example
- * // Output 16 bits per pixel RGB
+ * // Output 16 bits per channel RGB
  * await sharp(input)
  *  .toColourspace('rgb16')
  *  .toFile('16-bpp.png')

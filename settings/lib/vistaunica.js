@@ -23,7 +23,7 @@ const recepcion = { conContenido: 0, vacias: 0, desde: Date.now(), ultima: null 
 const _baileys = {}
 async function baileys() {
   if (!_baileys.ok) {
-    Object.assign(_baileys, await import('@whiskeysockets/baileys'))
+    Object.assign(_baileys, await import('baileys'))
     _baileys.ok = true
   }
   return _baileys

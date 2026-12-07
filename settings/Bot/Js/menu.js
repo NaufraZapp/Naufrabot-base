@@ -14,7 +14,7 @@ return `
 ╭══════════════════
 │✦ ➮ sᴏʏ: ${Bot}
 │✦ ➮ ᴘʀᴇғɪᴊᴏ ᴀᴄᴛᴜᴀʟ: *${prefixo}*
-│✦ ➮ ᴠᴇʀsɪᴏ́ɴ: *7.0* 🆕
+│✦ ➮ ᴠᴇʀsɪᴏ́ɴ: *8.0* 🆕
 │✦ ➮ ᴘᴀɢɪɴᴀ ᴏғɪᴄɪᴀʟ:  https://naufrabot.com
 │✦ ➮ ᴀᴘɪ ᴏғɪᴄɪᴀʟ:  https://api.naufrabot.com
 ╰━━━━━─「✪」─━━━━━
@@ -22,6 +22,46 @@ return `
 ➮☆ۣۜۜ͜͡ \`📂 ʟɪsᴛᴀ ᴅᴇ ᴄᴏᴍᴀɴᴅᴏs\` ꔷ㆒⸼݇҉ֻ᠂⃟✥
 
   ━━━━━─「✪」─━━━━━
+
+╭
+   ❍ 𝐒𝐓𝐈𝐂𝐊𝐄𝐑𝐒 𝐍𝐔𝐄𝐕𝐎𝐒 🆕 🔑  ❐
+╰
+*➢s -c*
+> ➥Sticker en círculo (responde a una foto)
+*➢formas*
+> ➥Corazón, estrella, hexágono y más formas
+*➢navidad texto*
+> ➥Sticker animado con nieve y regalos 🎄
+*➢qc texto*
+> ➥Convierte un mensaje en sticker
+*➢brat texto*
+> ➥El sticker de moda
+*➢bratvid texto*
+> ➥Brat animado, letra por letra
+*➢stickertexto texto*
+> ➥Sticker de foto o video con texto
+*➢stpack Nombre*
+> ➥Manda varias fotos y te llegan en un paquete
+*➢buscarpack tema*
+> ➥Busca paquetes de stickers
+*➢descargarpack número*
+> ➥Descarga el paquete para Añadir a tus stickers
+
+╭
+   ❍ 𝐇𝐄𝐑𝐑𝐀𝐌𝐈𝐄𝐍𝐓𝐀𝐒 𝐍𝐔𝐄𝐕𝐀𝐒 🆕 🔑  ❐
+╰
+*➢compatibilidad @alguien*
+> ➥Carta de amor con porcentaje 💘
+*➢ruletasorteo premio*
+> ➥Sorteo con ruleta animada entre todo el grupo
+*➢revisar link*
+> ➥Mira si un enlace es seguro o una estafa
+*➢pinterest tema*
+> ➥5 imágenes en un álbum
+*➢ruc número*
+> ➥Datos de un RUC (Perú)
+*➢rastreo código*
+> ➥Sigue tu envío
 
 ╭
    ❍ 𝐙𝐎𝐍𝐀 𝐃𝐄 𝐉𝐔𝐄𝐆𝐎𝐒 🆕  ❐
@@ -288,6 +328,8 @@ return `
 > ➥Modo Android para recibir vistas únicas
 *➢setclave* 🆕
 > ➥Guarda tu API key desde WhatsApp
+*➢modopack pack/sueltos* 🆕
+> ➥Cómo se mandan los paquetes de stickers
 *➢reiniciar*
 > ➥Reinicia el bot
 *➢setprefix*
@@ -301,6 +343,14 @@ return `
 *➢boton*
 > ➥Prende el bot
 
+╭
+   ❍ 𝐒𝐎𝐋𝐎 𝐄𝐍 𝐄𝐋 𝐕𝐈𝐏 💎  ❐
+╰
+${require('../../../fuction/api/vip.js').menu(prefixo)}
+*➢vip*
+> ➥Todo lo que trae el NaufraBot VIP
+
 > 🔑 = necesita la API de https://api.naufrabot.com
+> 💎 = NaufraBot VIP: https://naufrabot.com
 `}
 module.exports = Menu

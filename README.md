@@ -1,24 +1,59 @@
 <h1 align="center">
-✨🚀 <span style="color:#00FFAA;">NaufraBot V7</span> 🤖💚
+✨🚀 <span style="color:#00FFAA;">NaufraBot V8</span> 🤖💚
 </h1>
 
 <p align="center">
-  <img src="https://i.postimg.cc/V6bypf9B/20261123-102312.jpg" width="300" alt="NaufraBot V7" />
+  <img src="https://i.postimg.cc/V6bypf9B/20261123-102312.jpg" width="300" alt="NaufraBot V8" />
 </p>
 
 
 ---
 
-## 🧠 **¿Qué es NaufraBot V7?**
+## 🧠 **¿Qué es NaufraBot V8?**
 
-🔥 **NaufraBot V7** es una versión mejorada del clásico bot de WhatsApp, totalmente optimizado para funcionar 24/7 en cualquier servidor y completamente gratuito en termux, con **más comandos, rendimiento y estabilidad**.
+🔥 **NaufraBot V8** es una versión mejorada del clásico bot de WhatsApp, totalmente optimizado para funcionar 24/7 en cualquier servidor y completamente gratuito en termux, con **más comandos, rendimiento y estabilidad**.
 
-- 🚀 Compatible con la última versión de **Baileys**
+- 🚀 Actualizado a **Baileys 7.0.2** (la última versión)
 - 💬 Juegos RPG integrados
 - 🧩 100% perzonalizable
 - 📦 Descargas (videos, música, stickers)
 - 🤖 Funciones con IA integradas
 - 🛡️ Protección AntiLink y AntiSpam para tu grupo 
+
+---
+
+## 🆕 **Novedades de la V8**
+
+**🔌 Conexión arreglada (Baileys 7.0.2)**
+- El código de vinculación vuelve a salir: el bot ahora usa la versión real de WhatsApp Web (antes usaba una vieja y WhatsApp lo rechazaba).
+- El número se pregunta una sola vez y el código se pide cuando la conexión ya está lista (con 3 intentos).
+- Reconexión automática más estable. La carpeta `session` nunca se borra sola.
+- `npm start` instala solo lo que falte la primera vez (incluido Baileys 7.0.2).
+- Si un día WhatsApp vuelve a rechazar la versión, puedes forzarla en `settings/wa-version.json`: `{ "forzar": [2, 3000, 1234567890] }`
+
+**🎨 Stickers nuevos** 🔑
+| Comando | Qué hace |
+|---|---|
+| `/s -c` · `/s -v` · `/s -s` | Sticker en círculo, corazón, estrella… (responde a una foto). Todas: `/formas` |
+| `/navidad texto` | Sticker animado con nieve, árboles y regalos cayendo |
+| `/qc texto` | Convierte un mensaje en sticker (o responde a uno) |
+| `/brat texto` · `/bratvid texto` | El sticker de moda, normal o animado |
+| `/stickertexto texto` | Sticker de foto, GIF o video con texto |
+| `/stpack Nombre` | Manda varias fotos y te llegan en un **paquete** para *Añadir a tus stickers* |
+| `/buscarpack tema` · `/descargarpack 1` | Busca y descarga paquetes de stickers |
+
+**🧰 Herramientas nuevas** 🔑
+| Comando | Qué hace |
+|---|---|
+| `/ruletasorteo premio` | Sorteo con ruleta animada entre todo el grupo (admins) |
+| `/compatibilidad @alguien` | Carta de amor con porcentaje |
+| `/revisar link` | Te dice si un enlace es seguro o una estafa |
+| `/pinterest tema` | Ahora manda 5 imágenes en un solo álbum |
+| `/ruc número` · `/rastreo código` | Datos de un RUC y seguimiento de envíos |
+
+Todo el código nuevo está en la carpeta `fuction/api/`.
+
+**💎 ¿Quieres más?** Escribe `/vip` en el bot para ver lo que trae el **NaufraBot VIP** (asistente con IA, antiestafa, casino animado, flyers, recibos y más de 490 comandos) → https://naufrabot.com
 
 ---
 
@@ -49,7 +84,7 @@ Nuevo comando: `/setclave TU_CLAVE` (dueño) guarda la API key desde WhatsApp.
 - `/s` respondiendo a una vista única hace el **sticker de vista única** (también fotos/videos de chats temporales).
 - `/modoconexion android` (dueño): WhatsApp **no** entrega vistas únicas a "WhatsApp Web". En modo Android sí. Si después siguen llegando vacías, borra la carpeta `session` y vincula otra vez una sola vez. Para volver: `/modoconexion web`.
 
-**📦 Baileys** fijado en `7.0.0-rc14` en `package.json`.
+**📦 Baileys:** desde la V8 se usa `baileys` 7.0.2.
 
 ---
 

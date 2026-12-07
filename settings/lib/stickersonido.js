@@ -25,7 +25,7 @@ const pendientes = new Map() // `${chat}|${persona}` → { webp, animado, ts }
 
 const _b = {}
 async function baileys() {
-  if (!_b.ok) { Object.assign(_b, await import('@whiskeysockets/baileys')); _b.ok = true }
+  if (!_b.ok) { Object.assign(_b, await import('baileys')); _b.ok = true }
   return _b
 }
 const pick = (b, k) => b[k] || (b.default && b.default[k])

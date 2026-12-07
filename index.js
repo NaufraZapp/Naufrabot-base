@@ -1,4 +1,4 @@
-//Base 100% Editable creditos a Naufrabot — VERSIÓN 6
+//Base 100% Editable creditos a Naufrabot — VERSIÓN 8 (Baileys 7.0.2)
 
 //Página oficial naufrabot.com
 
@@ -27,22 +27,28 @@
 // ══════════════════════════════════════════════════════════
 
 //Modulos
+// 🩹 Un mensaje con error ya no congela al bot (va ANTES de Baileys)
+require('./settings/lib/parche-baileys.js')
 // 📡 Modo de conexión (web / android / business). Va ANTES de Baileys. Ver /modoconexion
 const _conexion = require('./settings/lib/conexion.js')
 // 👁️ Vista única: guardado al llegar, /revelar y stickers de vista única
 const VU = require('./settings/lib/vistaunica.js')
 const vistaUnicaPath = './settings/Grupo/Json/vistaunica.json'
 const gruposVistaUnica = () => { try { return JSON.parse(fs.readFileSync(vistaUnicaPath)) } catch { return [] } }
-const { default: makeWASocket,
-  DisconnectReason, JulsBotIncConnect, getAggregateVotesInPollMessage, delay, makeCacheableSignalKeyStore, useMultiFileAuthState,
- fetchLatestBaileysVersion, 
- generateForwardMessageContent,
- prepareWAMessageMedia, 
- generateWAMessageFromContent, 
- generateMessageID,
-  downloadContentFromMessage, 
-  jidDecode,
-   proto } = require("@whiskeysockets/baileys")
+// 📦 Baileys 7.0.2 (paquete "baileys"). Se carga al iniciar (es un módulo ESM) — ver cargarBaileys()
+let makeWASocket, DisconnectReason, getAggregateVotesInPollMessage, delay, makeCacheableSignalKeyStore, useMultiFileAuthState,
+  generateForwardMessageContent, prepareWAMessageMedia, generateWAMessageFromContent, generateMessageID,
+  downloadContentFromMessage, jidDecode, jidNormalizedUser, proto
+async function cargarBaileys() {
+  if (makeWASocket) return global.__baileys
+  const B = global.__baileys || await import('baileys')
+  ;({ DisconnectReason, getAggregateVotesInPollMessage, delay, makeCacheableSignalKeyStore, useMultiFileAuthState,
+     generateForwardMessageContent, prepareWAMessageMedia, generateWAMessageFromContent, generateMessageID,
+     downloadContentFromMessage, jidDecode, jidNormalizedUser, proto } = B)
+  makeWASocket = B.default || B.makeWASocket
+  global.__baileys = B
+  return B
+}
 const fs = require('fs')
 const { Boom } = require('@hapi/boom')
 const NodeCache = require("node-cache")
@@ -133,11 +139,10 @@ var { creador, owner, Bot, prefijo, JpgBot, NAUFRA_KEY } = require("./settings/s
 const tieneApiKey = () => !!NAUFRA_KEY && !/coloca|aqu[ií]|tu clave/i.test(NAUFRA_KEY) && NAUFRA_KEY.trim().length > 3        
 let prefixo = prefijo;
 
-const APINAUFRA = 'https://api.naufrabot.com'
+const APINAUFRA = process.env.NAUFRA_API_URL || 'https://api.naufrabot.com'
 
 
 
-const pairingCode = true;
 
 // 🌐 MODO SUB-BOT (lo usa el panel web: panel/panel.js)
 // Cuando el panel arranca este bot para un usuario, le pasa su número por
@@ -177,82 +182,139 @@ const cacheSet = (jid, data) => groupCache.set(jid, { data, t: Date.now() })
 // ══════════════════════════════════════════════════════════
 // 🔌 CONEXIÓN A WHATSAPP
 // ══════════════════════════════════════════════════════════
-async function startProo() {
-  console.log(banner.string);
-  console.log(chalk.cyanBright("🔥 NaufraBot Base V6"));
-  console.log(chalk.cyan("📡 Conexión: " + _conexion.texto() + " · Baileys " + (_conexion.info.version || "?")));
+// Número para el código de vinculación (se pregunta una sola vez)
+let numeroVincular = null
+let reintentos = 0
+let reconexionProgramada = null
+const esperar = (ms) => new Promise(r => setTimeout(r, ms))
 
-  // Estado de sesión
+function programarReconexion(ms, motivo) {
+  if (reconexionProgramada) return
+  console.log(chalk.yellow(`⚠️ ${motivo}. Reconectando en ${Math.round(ms / 1000)} s...`))
+  reconexionProgramada = setTimeout(() => {
+    reconexionProgramada = null
+    startProo().catch(e => { console.log(chalk.red('❌ No se pudo reconectar: ' + e.message)); programarReconexion(10000, 'Reintento') })
+  }, ms)
+}
+
+async function preguntarNumero() {
+  if (numeroVincular) return numeroVincular
+  let number
+  if (process.env.NAUFRA_NUMERO) {
+    number = String(process.env.NAUFRA_NUMERO) // Sub-bot: el número viene del panel web
+  } else {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
+    number = await new Promise((resolve) => rl.question(chalk.cyan("📱 Escribe tu número de WhatsApp con código de país (solo números, ej: 51966255000): "), resolve))
+    rl.close()
+  }
+  number = String(number).replace(/[^0-9]/g, "").replace(/^00/, "")
+  if (number.length < 8 || number.startsWith('0')) {
+    console.log(chalk.red("❌ Número inválido. Escríbelo con el código de país, sin + ni espacios."))
+    return preguntarNumero()
+  }
+  numeroVincular = number
+  return number
+}
+
+// 🔢 Pide el código de vinculación cuando la conexión ya está lista (antes se pedía muy pronto y fallaba)
+async function pedirCodigo(Naufra) {
+  const number = await preguntarNumero()
+  await esperar(3000)
+  for (let intento = 1; intento <= 3; intento++) {
+    if (Naufra.authState.creds.registered || global.__sockVivo !== Naufra) return
+    try {
+      console.log(chalk.yellow("⌛ Solicitando código de vinculación..."))
+      let code = await Naufra.requestPairingCode(number)
+      code = code?.match(/.{1,4}/g)?.join('-') || code
+      console.log(chalk.bgGreen.black(" ✅ CÓDIGO DE VINCULACIÓN: "), chalk.white.bold(code))
+      console.log(chalk.gray("En tu teléfono: WhatsApp → Dispositivos vinculados → Vincular un dispositivo → Vincular con el número de teléfono."))
+      avisarPanel({ tipo: 'codigo', codigo: code })
+      return
+    } catch (err) {
+      console.error(chalk.red(`❌ Error al generar el código (intento ${intento}/3):`), err.message)
+      if (intento === 3) avisarPanel({ tipo: 'error', mensaje: err.message })
+      await esperar(5000)
+    }
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+// 🔌 CONEXIÓN A WHATSAPP
+// ══════════════════════════════════════════════════════════
+async function startProo() {
+  const B = await cargarBaileys()
+  if (!global.__bannerMostrado) {
+    global.__bannerMostrado = true
+    console.log(banner.string);
+    console.log(chalk.cyanBright("🔥 NaufraBot Base V8"));
+  }
+
+  // Estado de sesión (la carpeta "session" NUNCA se borra sola)
   const { state, saveCreds } = await useMultiFileAuthState("./session");
-  const { version, isLatest } = await fetchLatestBaileysVersion();
-  const msgRetryCounterCache = new NodeCache();
+  // Versión real de WhatsApp Web (si es vieja, WhatsApp rechaza la conexión y no sale el código)
+  const version = await require('./settings/lib/version-wa.js').obtener(B)
+  const yaVinculado = !!state.creds?.registered
+  // Para vincular se usa la identidad estándar; ya vinculado, el modo de /modoconexion
+  const navegador = yaVinculado ? _conexion.navegador(B) : ['Ubuntu', 'Chrome', '120.0.0']
+  console.log(chalk.cyan(`📡 Conexión: ${_conexion.texto()} · Baileys ${_conexion.info.version || "?"} · WhatsApp Web ${version.join('.')}`));
+  const msgRetryCounterCache = global.__retryCache || (global.__retryCache = new NodeCache());
 
   // Crear socket
   const Naufra = makeWASocket({
     version,
     logger: pino({ level: "silent" }),
-    printQRInTerminal: false, // Desactivado para no mostrar QR
-    // Web = como siempre. Android = le llegan las vistas únicas (ver /modoconexion)
-    browser: _conexion.navegador(require("@whiskeysockets/baileys")),
+    browser: navegador,
     auth: {
       creds: state.creds,
       keys: makeCacheableSignalKeyStore(state.keys, pino({ level: "fatal" }))
     },
-    markOnlineOnConnect: true,
+    markOnlineOnConnect: false,           // el teléfono del bot sigue recibiendo notificaciones
     generateHighQualityLinkPreview: true,
     msgRetryCounterCache,
     syncFullHistory: false,
+    shouldSyncHistoryMessage: () => false, // no descargar el historial viejo al conectar
+    shouldIgnoreJid: (jid) => String(jid || '').endsWith('@newsletter'),
+    cachedGroupMetadata: async (jid) => cacheGet(jid) || undefined,
+    connectTimeoutMs: 60000,
+    defaultQueryTimeoutMs: 60000,
+    keepAliveIntervalMs: 30000,
   });
-  if (!Naufra.authState.creds.registered) {
-    let number
-    if (process.env.NAUFRA_NUMERO) {
-      // Sub-bot: el número viene del panel web
-      number = String(process.env.NAUFRA_NUMERO)
-      await new Promise((r) => setTimeout(r, 2500)) // dejamos que el socket arranque
-    } else {
-      const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
-      const question = (text) => new Promise((resolve) => rl.question(text, resolve))
-      number = await question(
-        chalk.cyan("📱 Escribe tu número de WhatsApp con código de país (solo números): ")
-      );
-      rl.close();
-    }
-    number = number.replace(/[^0-9]/g, "");
 
-    if (!number) {
-      console.log(chalk.red("❌ Número inválido."));
-      process.exit(1);
+  // 🛡️ Una sola conexión a la vez: si había otra abierta, se cierra
+  try {
+    if (global.__sockVivo && global.__sockVivo !== Naufra) {
+      global.__sockVivo.ev.removeAllListeners()
+      global.__sockVivo.end(undefined)
     }
+  } catch (e) {}
+  global.__sockVivo = Naufra
 
-    console.log(chalk.yellow("⌛ Solicitando código de vinculación..."));
-    try {
-      const code = await Naufra.requestPairingCode(number);
-      console.log(chalk.bgGreen.black("✅ CÓDIGO DE VINCULACIÓN:"), chalk.white(code));
-      avisarPanel({ tipo: 'codigo', codigo: code })
-    } catch (err) {
-      console.error(chalk.red("❌ Error al generar código de vinculación:"), err.message);
-      avisarPanel({ tipo: 'error', mensaje: err.message })
-      process.exit(1);
-    }
-  }
+  if (!yaVinculado) pedirCodigo(Naufra).catch(e => console.log(chalk.red('❌ ' + e.message)))
 
   // 🔄 Monitorear el estado de conexión
   Naufra.ev.on("connection.update", async (update) => {
+    if (global.__sockVivo !== Naufra) return // evento de una conexión vieja
     const { connection, lastDisconnect } = update;
 
     if (connection === "close") {
       const reason = new Boom(lastDisconnect?.error)?.output?.statusCode;
       console.log(chalk.magenta("🩺 Motivo del corte -> código:"), reason, chalk.magenta("| mensaje:"), lastDisconnect?.error?.message)
       if (reason === DisconnectReason.loggedOut) {
-        console.log(chalk.red("❌ Sesión cerrada. Borra la carpeta 'session' y vuelve a emparejar."));
+        console.log(chalk.red("❌ WhatsApp cerró la sesión. Para vincular de nuevo: apaga el bot, borra la carpeta 'session' y vuelve a prender."));
         // Sub-bot: el usuario quitó el dispositivo vinculado → avisamos al panel y salimos
         if (ES_SUBBOT) { avisarPanel({ tipo: 'cerrada' }); setTimeout(() => process.exit(3), 500) }
-      } else {
-        console.log(chalk.yellow("⚠️ Conexión cerrada, reconectando..."));
-        avisarPanel({ tipo: 'reconectando', codigo: reason })
-        startProo();
+        return
       }
+      avisarPanel({ tipo: 'reconectando', codigo: reason })
+      if (reason === DisconnectReason.connectionReplaced) return programarReconexion(60000, 'Otra copia del bot abrió este mismo número. Apaga la otra copia')
+      if (reason === 429) return programarReconexion(60000, 'WhatsApp pidió esperar (429)')
+      if (reason === DisconnectReason.restartRequired) return programarReconexion(500, 'WhatsApp pidió reiniciar la conexión')
+      reintentos++
+      programarReconexion(Math.min(2000 * 2 ** Math.min(reintentos - 1, 5), 60000), `Conexión cerrada (código ${reason || '?'})`)
+    } else if (connection === "connecting") {
+      console.log(chalk.yellow("⌛ Conectando con WhatsApp..."))
     } else if (connection === "open") {
+      reintentos = 0
       console.log(chalk.greenBright("✅ Conectado exitosamente"));
       avisarPanel({ tipo: 'conectado', id: Naufra.user?.id, nombre: Naufra.user?.name || '' })
       exec("rm -rf tmp && mkdir tmp");
@@ -287,8 +349,7 @@ Naufra.ev.on("groups.update", (updates) => {
   for (const u of updates || []) if (u?.id) groupCache.delete(u.id)
 })
 
-Naufra.ev.on('creds.update', saveCreds)
-Naufra.ev.on("messages.upsert",  () => { })
+
 
 // ══════════════════════════════════════════════════════════
 // 📩 LECTOR DE MENSAJES — aquí se detectan los comandos
@@ -715,7 +776,6 @@ if (isGroup) {
 {
 /// 🚫 ANTILINK MEJORADO CON DEPURACIÓN Y COMPATIBILIDAD LID/JID
 
-const { jidNormalizedUser } = require("@whiskeysockets/baileys")
 const texto = (budy || "").toLowerCase()
 
 if (isGroup && isAntiLink && !isBot && !isGroupAdmins && !isOwner) { // !isBot: que no se expulse a sí mismo por sus propios links
@@ -766,6 +826,12 @@ if (!isCmd && botActivo && !(isModoAdmin && !isGroupAdmins && !isOwner)) {
   })) return
 }
 
+// ✨ V8: guarda nombres (para /qc) y fotos recientes (para /stpack)
+try {
+  require('./fuction/api/apiextra.js').recordarNombre(sender, pushname)
+  if (!info.key.fromMe || !String(info.key.id || '').startsWith('3EB0')) require('./fuction/api/stickerpack.js').guardarReciente(info, from, sender)
+} catch (e) {}
+
 if (!isCmd) return;
 
 // INICIO DE COMANDOS
@@ -785,7 +851,10 @@ const comandosConApi = [
   'horoscopo', 'wikipedia', 'wiki', 'google', 'g', 'clima', 'tiempo', 'mareas', 'marea',
   'hd', 'fullhd', 'remini', 'mejorar', 'removebg', 'quitarfondo', 'sinfondo',
   'imagine', 'imaginar', 'dalle', 'crearimagen', 'buscarsticker', 'stickersearch', 'ssearch',
-  'perfilff', 'ffinfo', 'ff', 'clanff', 'infoclan'
+  'perfilff', 'ffinfo', 'ff', 'clanff', 'infoclan',
+  // V8
+  'navidad', 'snavidad', 'qc', 'brat', 'bratvid', 'stickertexto', 'stxt', 'ruletasorteo', 'compatibilidad', 'compat',
+  'revisar', 'revisarlink', 'ruc', 'rastreo', 'rastrear', 'buscarpack', 'descargarpack', 'bajarpack'
 ]
 if (comandosConApi.includes(comando) && !tieneApiKey()) {
   return enviar(`🔑 *Este comando necesita la API oficial de NaufraBot*
@@ -805,9 +874,61 @@ if (await Temas.manejar({
   addXp, addkoin, delkoin, MoneyOfSender, groupMembers, misIds: _idsDelQueEscribe, budy
 })) return
 
+// 💎 Comandos que son del NaufraBot VIP
+if (require('./fuction/api/vip.js').COMANDOS.includes(comando)) return enviar(require('./fuction/api/vip.js').aviso(comando, prefixo))
+
+// ✨ V8: datos que usan los comandos nuevos de la API (fuction/api/)
+const ctxApi = () => ({
+  naufra: Naufra, from, info, args, q, prefix: prefixo, sender, pushname, isGroup, isGroupAdmins, isOwner,
+  isBotGroupAdmins, NAUFRA_KEY, getFileBuffer, reply: (t) => enviar(t), NomeDoBot: Bot,
+  settingis: { NomeDoBot: Bot }, NickDono: creador, SoDono: isOwner,
+  reagir: (jid, emoji) => Naufra.sendMessage(jid, { react: { text: emoji, key: info.key } }).catch(() => {})
+})
+
 switch(comando) {
 
+// ══════════════════════════════════════════════════════════
+// 📦 COMANDOS NUEVOS V8 (usan la API: api.naufrabot.com)
+// ══════════════════════════════════════════════════════════
+case 'qc': case 'brat': case 'bratvid': case 'stickertexto': case 'stxt':
+case 'ruletasorteo': case 'compatibilidad': case 'compat': case 'revisar': case 'revisarlink':
+case 'ruc': case 'rastreo': case 'rastrear':
+  if (!isReg) return enviar(respuesta.registro)
+  await require('./fuction/api/apiextra.js').ejecutar(comando, ctxApi())
+break
 
+// 🎨 Lista de formas para stickers (/s -c, /s -v…)
+case 'formas':
+  enviar(require('./fuction/api/stickerapi.js').ayudaFormas(prefixo))
+break
+
+// 🎄 Sticker animado con cosas cayendo (responde a una foto)
+case 'navidad': case 'snavidad': {
+  if (!isReg) return enviar(respuesta.registro)
+  const foto = await obtenerImagenDelMensaje()
+  if (!foto) return enviar(`🎄 Responde a una *foto* con *${prefixo}navidad Feliz Navidad*
+Estilos: nieve · arboles · munecos · regalos · corazones · estrellas
+Ej: *${prefixo}navidad munecos -c Te quiero*`)
+  ctxApi().reagir(from, '🎄')
+  try {
+    await require('./fuction/api/stickerapi.js').animado({ naufra: Naufra, from, info, imagen: foto, args, apikey: NAUFRA_KEY, pack: Bot, autor: pushname })
+    await addXp(sender, 1)
+  } catch (e) { enviar('❌ No pude hacer el sticker: ' + e.message) }
+}
+break
+
+// 📦 Paquetes de stickers
+case 'stpack': case 'stickerpack': case 'crearpack':
+case 'buscarpack': case 'descargarpack': case 'bajarpack':
+case 'modopack':
+  if (!isReg) return enviar(respuesta.registro)
+  await require('./fuction/api/stickerpack.js').comando(comando, ctxApi())
+break
+
+// 💎 Funciones del VIP: cuentan qué hacen y dónde conseguirlo
+case 'vip': case 'botvip':
+  enviar(require('./fuction/api/vip.js').resumen(prefixo))
+break
 
 // ══════════════════════════════════════════════════════════
 // 📦 COMANDOS: COMANDOS DE PRUEBA (bien para copiar y pegar cuando quieras crear uno nuevo)
@@ -1221,6 +1342,8 @@ Por ejemplo:
 
 📥 Descargas (YouTube, TikTok, Facebook, Instagram, X, MediaFire, APK)
 🎨 Stickers con texto (attp) y buscador de stickers
+🆕 Stickers con forma (/s -c), navidad, qc, brat y paquetes de stickers
+🆕 Ruleta de sorteos, compatibilidad, revisar links, RUC y rastreo
 🖼️ Mejorar fotos a HD y quitar fondos
 🤖 Inteligencia artificial (ChatGPT, Llama, imágenes con IA)
 🌦️ Clima y mareas
@@ -1874,6 +1997,20 @@ case 's':
 case 'sticker':
   if(!isReg) return enviar(respuesta.registro)
   if(coins < 1) return enviar(respuesta.coins)
+// 🎨 V8: sticker con forma (/s -c círculo, /s -v corazón… ver /formas). Lo hace la API.
+if (require('./fuction/api/stickerapi.js').tieneOpciones(args)) {
+  if (!tieneApiKey()) return enviar(`🔑 Los stickers con forma usan la API oficial.
+Consigue tu clave en https://api.naufrabot.com y ponla con *${prefixo}setclave TU_CLAVE*`)
+  const foto = await obtenerImagenDelMensaje()
+  if (!foto) return enviar(`🎨 Responde a una *foto* con *${prefixo}s -c* (círculo), *${prefixo}s -v* (corazón)…
+Mira todas: *${prefixo}formas*`)
+  ctxApi().reagir(from, '🎨')
+  try {
+    await require('./fuction/api/stickerapi.js').forma({ naufra: Naufra, from, info, imagen: foto, args, apikey: NAUFRA_KEY, pack: Bot, autor: pushname })
+    await addXp(sender, 1); await delkoin(sender, 1)
+  } catch (e) { enviar('❌ No pude hacer el sticker: ' + e.message) }
+  break
+}
 // 👁️ STICKER DE VISTA ÚNICA (y de fotos/videos de chats con mensajes temporales)
 // Los formatos nuevos de vista única no traen "viewOnceMessageV2", por eso antes /s no los veía.
 {
@@ -3369,26 +3506,9 @@ break;
 case 'pinterest':
 case 'pin': {
 if(!isReg) return enviar(respuesta.registro)
-  if (!q)
-    return enviar('❌ Escribe qué quieres buscar');
-
-  try {
-
-    const apiURL =
-      `${APINAUFRA}/pinterest-search?apikey=${NAUFRA_KEY}&q=${encodeURIComponent(q)}&t=${Date.now()}`;
-
-    await Naufra.sendMessage(from, {
-      image: { url: apiURL },
-      caption: `*📌 Resultado para:* ${q}`
-    }, { quoted: info });
-
-  } catch (e) {
-
-    console.log("ERROR PINTEREST:", e);
-    enviar('❌ Error buscando la imagen');
-
-  }
-
+  // 📌 V8: 5 imágenes en un solo álbum
+  try { await require('./fuction/api/album.js').pinterest({ naufra: Naufra, from, info, q, reply: enviar, reagir: ctxApi().reagir, APINAUFRA, NAUFRA_KEY }) }
+  catch (e) { console.log("ERROR PINTEREST:", e); enviar('❌ Error buscando las imágenes') }
 }
 break;
 
@@ -3937,7 +4057,7 @@ console.log('Error : %s', color(e, 'red'))
     
 }
 ///////////MODIFIC INDEX 
-startProo()
+startProo().catch(e => { console.log(chalk.red('❌ Error al iniciar: ' + e.message)); programarReconexion(10000, 'Reintento') })
 fs.watchFile('./index.js', (curr, prev) => {
 if (curr.mtime.getTime() !== prev.mtime.getTime()) {
 console.log(color('  [❗] El archivo Index fue modificada',"blue"));
